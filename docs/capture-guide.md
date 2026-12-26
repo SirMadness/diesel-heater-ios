@@ -35,8 +35,10 @@ That reply alone settles the protocol variant.
    - power on; let it reach running; power off; wait for cooldown to finish
    - change °C/°F if the app offers it
    - set and clear a timer if the app offers it
-5. Save the trace and add it, with your timestamped notes, to
-   `captures/` in this repository.
+5. Save the trace and your timestamped notes somewhere outside this
+   repository. The trace records all Bluetooth traffic on the phone, not just
+   the heater's, so only the extracted heater frames get committed (as test
+   fixtures).
 
 ## Safety
 

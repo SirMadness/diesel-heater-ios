@@ -3,9 +3,11 @@
 An iPhone app to monitor and control a Vevor (and compatible Chinese-made) diesel
 air heater over Bluetooth Low Energy.
 
-Status: Phase 0 done; Phase 1 in progress — draft spec in `protocol.md`, awaiting captures (`capture-guide.md`). Items marked **VERIFY** come from memory of
-community reverse-engineering work and must be confirmed against a real heater
-before code depends on them.
+Status: Phase 0 done; Phase 1 in progress — draft spec in `protocol.md`,
+awaiting captures (`capture-guide.md`). The next action is Step 1 of the capture
+guide, which settles the protocol variant. Items marked **VERIFY** come from
+prior art and must be confirmed against the real heater before code depends on
+them.
 
 ## 1. Goal and scope
 
@@ -22,7 +24,8 @@ before code depends on them.
 **v1.1+ candidates** (not in MVP):
 
 - Timers / scheduled start (constrained by iOS background limits — see Risks)
-- Home Screen / Lock Screen widget, Live Activity while running
+- Home Screen / Lock Screen widget, Live Activity while running (both depend
+  on background updates and free-provisioning limits — see Risks)
 - Siri Shortcuts via App Intents ("turn on the heater")
 - Run-time and fuel-use estimates, temperature / voltage history charts
 - Multiple heaters, fuel-pump priming, advanced settings
@@ -37,9 +40,12 @@ an ESP32 bridge), Android, firmware modification.
 |---|---|---|
 | Transport | BLE GATT, UART-style service `0xFFE0` with one notify/write characteristic `0xFFE1` | **VERIFY** — newer controllers use a different service |
 | Framing | Short binary frames with `0xAA 0x55` header, PIN (default 1234), command, argument, checksum | **VERIFY** |
-| Variants | At least two controller generations; newer ones obfuscate (XOR) status frames and use a different header | **VERIFY** |
-| Prior art | Open-source Home Assistant integrations and ESP32 bridges have documented the protocol | Search and cite in Phase 1 |
-| Wi-Fi models | Some units are Tuya-based Wi-Fi instead of BLE — a completely different integration | Depends on your unit |
+| Variants | Four status layouts (AA55 / AA66, each plain or XOR-encoded); see `protocol.md` | **VERIFY** which one this unit sends |
+| Status delivery | Request/response only: the heater sends status when polled, nothing unsolicited | **VERIFY** — decides whether any background monitoring is possible |
+| Notification size | A 48-byte encoded status frame may arrive split across several notifications if the heater's BLE module uses the minimum packet size | **VERIFY** — decoder reassembles either way |
+| Write type | Write with response | **VERIFY** — FFE1-style modules often use write without response |
+| Prior art | Open-source Home Assistant integrations and ESP32 bridges have documented the protocol | Surveyed; see `References.md` |
+| Wi-Fi models | Some units are Tuya-based Wi-Fi instead of BLE — a completely different integration | Not this unit (Bluetooth, per decision 1) |
 | Build tooling | App needs Xcode on a Mac; BLE does not work in the iOS Simulator, so a physical iPhone and heater are required | Certain |
 
 ## 3. Architecture
@@ -53,41 +59,66 @@ App (SwiftUI views, navigation)
        └─ HeaterTransport protocol
             ├─ BLETransport      (CoreBluetooth: scan, connect, notify, write)
             └─ MockTransport     (scripted heater simulator for UI + tests)
-       └─ HeaterProtocol (pure Swift package: frame encode/decode, checksum,
-                          variant detection, error-code table)
+       └─ HeaterProtocol (pure Swift package: command encode, notification
+                          reassembly, status decode, checksum, error-code table)
 ```
 
-- `HeaterProtocol` has no Apple-framework imports, so it builds and unit-tests on
-  Linux CI and in this cloud environment.
+- `HeaterProtocol` has no Apple-framework imports, so it builds and unit-tests
+  with `swift test` on the Mac and on Linux CI.
 - `MockTransport` lets all UI work proceed without a heater nearby.
-- Protocol variants sit behind one decoder interface chosen at connect time.
+- Only the status variant this heater sends is implemented. The decoder sits
+  behind one interface so another variant can be added later, but none is built
+  speculatively.
+- Notifications pass through a reassembly buffer before decoding, so a status
+  frame split across several notifications is handled the same as a whole one.
+- `HeaterStore` owns two safety invariants from the start: it never sends a
+  start command without a fresh confirmed status, and it never presents an
+  assumed state as the heater's real state.
 
 ## 4. Phases and activities
 
-### Phase 0 — Setup and decisions (0.5 week)
-- Create repository, Xcode project, Swift package layout, lint/format, CI
-- Record the open decisions in section 6
-- Identify the exact heater: model, controller/display type, vendor app it ships with
+### Phase 0 — Setup and decisions (done)
+- Repository, Swift package layout, CI
+- Decisions recorded in section 6; heater identified
+- Deferred: the Xcode app project moves to Phase 3, when there is app code to
+  put in it. Lint/format tooling is dropped until the codebase is large enough
+  to need it.
 
 ### Phase 1 — Protocol research and capture (1–2 weeks)
-- Survey existing open-source implementations; log sources and licences
-- Explore the heater with a generic BLE scanner app: services, characteristics, advertised name
+- Done: survey of open-source implementations, sources and licences logged
+  (`References.md`); draft `docs/protocol.md`
+- **Next:** capture guide Step 1 — scanner app, one status request, note the
+  reply. Settles the variant and unblocks the status decoder.
 - Capture traffic from the vendor app (Apple PacketLogger with the Bluetooth
   logging profile) for every action: on, off, level, temperature, mode, units
-- Write `docs/protocol.md`: frame layouts, commands, status fields, checksums, variants
-- Save captured frames as test fixtures
+- From the captures, also settle: whether the heater ever sends status
+  unprompted, whether status frames arrive whole or split, write type, altitude
+  units, which fields the shorter plain frames omit, and whether the heater-side
+  timer fields are populated (answers open decision 5)
+- Update `docs/protocol.md` with confirmed values
+- Save test fixtures as extracted heater frames only. Raw PacketLogger traces
+  record all Bluetooth traffic on the phone and stay out of the repository.
 - **Exit:** every MVP command and status field is documented and backed by a capture
 
 ### Phase 2 — Protocol core (1 week)
-- Implement encoder/decoder, checksum, variant detection, error-code table
-- Unit tests driven by the Phase 1 fixtures, including malformed and partial frames
+- **2a, can start before the capture:** command encoder (checked against the
+  reference vectors in `protocol.md`), XOR step, notification reassembly buffer
+- **2b, after the variant is known:** status decoder for this heater's variant
+  only, error-code table
+- Unit tests driven by the Phase 1 fixtures, including malformed, partial and
+  split frames
 - **Exit:** 100% of fixtures round-trip; tests green on CI
 
 ### Phase 3 — BLE transport (1–2 weeks)
+- Create the Xcode app project; confirm it installs on the iPhone with the free
+  Apple ID
 - Scan with service filter, connect, discover, subscribe, write with pacing
 - Status polling loop, timeouts, automatic reconnect, Bluetooth-off and permission-denied handling
-- Background mode (`bluetooth-central`) and state restoration
-- **Exit:** 1-hour soak on real hardware with range-loss and power-cycle recovery
+- `HeaterStore` with the two safety invariants from section 3, tested against
+  MockTransport
+- Foreground operation only for the MVP. Background mode and state restoration
+  are attempted only if Phase 1 shows the heater sends status unprompted.
+- **Exit:** 1-hour foreground soak on real hardware with range-loss and power-cycle recovery
 
 ### Phase 4 — MVP UI (2 weeks)
 - Onboarding and pairing, permission explanation
@@ -97,25 +128,29 @@ App (SwiftUI views, navigation)
 - **Exit:** all MVP flows usable against both MockTransport and the real heater
 
 ### Phase 5 — Safety and hardening (1 week)
-- Confirmation before start; never send start without a fresh confirmed status
-- Show command-not-acknowledged clearly; never display assumed state as real
+- Confirmation before start
+- Show command-not-acknowledged clearly in the UI
 - Low-voltage and fault alerts; honour the heater's cool-down (no forced power cut guidance)
 - In-app safety notice (ventilation, CO alarm, unattended use)
 - **Exit:** failure-mode test list passes (section 5)
 
-### Phase 6 — Beta and release (1–2 weeks)
-- Apple Developer Program enrolment, bundle ID, signing
-- TestFlight build, feedback round with other heater owners if available
-- App Store assets, privacy manifest (no data collected), Bluetooth usage string
-- Review prep: demo video, since reviewers have no heater; avoid the vendor's
-  name and logo in the app name and icon (describe as "compatible with")
-- **Exit:** approved build, or TestFlight-only if staying personal
+### Phase 6 — Personal release (a few days)
+- Bluetooth usage string, app icon, release-configuration build installed from Xcode
+- Run the hardware-in-the-loop checklist (section 5)
+- Note the 7-day re-install routine in the README
+- **Exit:** app in daily use on the owner's iPhone in place of the vendor app
+
+TestFlight and App Store distribution are not planned. If that changes, it
+needs the paid Developer Program, review prep (demo video, mock mode, neutral
+naming) and a privacy manifest.
 
 ### Phase 7 — Post-MVP
-- Prioritise v1.1 list from beta feedback; widget + App Intents are the cheapest wins
+- Prioritise the v1.1 list from daily use. App Intents (Siri) is the cheapest
+  win; widget and Live Activity depend on the background and provisioning
+  findings.
 
-**Total to MVP:** roughly 7–10 weeks part-time, dominated by Phase 1 if your
-controller variant is poorly documented.
+**Total to MVP:** roughly 5–8 weeks part-time. The estimate is rough; Phase 1
+is short if the Step 1 reply matches the draft spec and longest if it does not.
 
 ## 5. Test strategy
 
@@ -138,18 +173,21 @@ Settled (2026-12-26):
    free Apple ID (builds expire after 7 days and are re-installed from Xcode).
    The paid membership (1-year builds, TestFlight) is deferred. A web app or
    Python app was considered and rejected: no background use, widgets or Siri.
-   No App Store review work.
+   No App Store review work. **VERIFY** in Phase 3 that a free Apple ID allows
+   the capabilities those features need (a widget shares data through an App
+   Group); the native choice still stands for Bluetooth access alone.
 3. **Minimum iOS** — 17.
 4. **Licence** — MIT. Anything borrowed from prior art
    must be licence-compatible.
 
 Still open:
 
-5. **Scheduled start** — acceptable to rely on the heater's own timer (if it has one) rather than the phone? iOS cannot reliably wake an app at a set time to send a BLE command.
+5. **Scheduled start** — acceptable to rely on the heater's own timer (if it has one) rather than the phone? iOS cannot reliably wake an app at a set time to send a BLE command. Decide after the Phase 1 capture shows whether this heater reports its timer fields.
 
-## 6a. Prior art to study in Phase 1
+## 6a. Prior art
 
-Not yet read in detail; licences unchecked.
+The first, second and fourth entries have been read and their licences checked;
+see `References.md`. The others are not yet read.
 
 - `diesel-heater-ble` (PyPI) — Python protocol library covering Vevor, Hcalory,
   Sunster, HeaterCC. Lists AA55 (plain, 18–20 bytes), AA55 encrypted (48 bytes,
@@ -170,15 +208,18 @@ Not yet read in detail; licences unchecked.
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Controller uses an undocumented or encrypted protocol variant | Phase 1 overruns | Capture-first approach; variant abstraction; fall back to supporting one variant |
-| Unit is Wi-Fi/Tuya rather than BLE | Different architecture | Confirm in Phase 0 before any code |
-| iOS background limits block timers and long monitoring | Feature cut | Use heater-side timers; Live Activity; set expectations |
-| App Store rejection (hardware not available to reviewer, trademark) | Release delay | Demo video, mock/demo mode, neutral naming |
-| Safety: remote start of a combustion appliance | Harm, liability | Confirmations, honest state display, safety notice, no unattended automation in MVP |
-| No Mac / device access in the cloud dev environment | UI and BLE cannot be built or run here | Protocol package developed and tested here; app built on your Mac |
+| Heater does not match the draft spec (unknown variant, different service) | Phase 1 overruns | Capture-first approach; Step 1 of the capture guide before any decoder code |
+| Status is polling-only, so a backgrounded app receives nothing and iOS suspends it | No background monitoring, fault alerts or live-updating Live Activity | Check for unsolicited status in Phase 1; MVP is foreground-only; use heater-side timers for scheduling |
+| Status frames arrive split across notifications | Decoder misreads or drops frames | Reassembly buffer in `HeaterProtocol`, built and tested in Phase 2a |
+| Free Apple ID does not allow a capability a v1.1 feature needs | Widget or similar cut, or paid membership needed | Verify in Phase 3 before planning v1.1; MVP needs only Bluetooth |
+| Free-provisioned build expires after 7 days | App stops opening until re-installed | Re-install from Xcode weekly; paid membership if this becomes a nuisance |
+| Raw Bluetooth traces contain traffic from other devices | Private data published with the repository | Commit extracted heater frames only; keep raw traces local |
+| Safety: remote start of a combustion appliance | Harm, liability | Safety invariants in `HeaterStore`, confirmations, honest state display, safety notice, no unattended automation in MVP |
 
 ## 8. What is needed from you
 
-- A Mac with Xcode, an iPhone, and the heater powered on a bench or in the vehicle
-- Answers to the open decisions in section 6
-- Apple Developer Program membership if distributing beyond your own phone
+- Capture guide Step 1: about 5 minutes with the heater, an iPhone and a BLE
+  scanner app. This is the current blocker.
+- The full capture (Step 2) with the vendor app, about 30 minutes
+- A decision on scheduled start (section 6, item 5) once the capture shows what
+  the heater's own timer supports
