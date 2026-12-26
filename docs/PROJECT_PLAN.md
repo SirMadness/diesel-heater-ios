@@ -21,7 +21,7 @@ them.
 | `BLETransport` and device scanner | Written and compiling; **never run against a heater** |
 | App screens (pairing, dashboard, settings) and Xcode project | Done. Run in the iPhone simulator in demo mode: start, mode switch, target change and fault display checked by hand |
 | Error-code meanings | Not built. The app shows the raw code (`E-03`) only |
-| Remote monitoring: relay server, bridge, remote screen | Done. Tested end to end with two simulators and a relay on the same Mac: status, remote target change, remote stop, and loss of contact. **Not yet run over the internet or on real phones** |
+| Remote monitoring: relay server, bridge, remote screen | Done. Tested end to end with two simulators and a relay on the same Mac: status, remote target change, remote stop, loss of contact, and the heater-not-responding warning with its notification. **Not yet run over the internet or on real phones** |
 
 Not yet done from later phases: install on a real iPhone with the free Apple
 ID, any test with real Bluetooth, VoiceOver and Dynamic Type passes, app icon.
@@ -217,6 +217,16 @@ Settled (2026-12-26):
      it has seen.
    - The remote phone treats status as current for 20 seconds after a report.
      After that it shows the state as unknown and sends nothing.
+   - **Heater-not-responding warning** (added 2026-12-26). If the heater has
+     not answered the phone beside it for a set time (Settings on that phone:
+     never, or 1 to 30 minutes; default 2), that phone sends a warning to the
+     remote phone, which shows a banner and posts a notification. The warning
+     clears when the heater answers again. The notification is local, so it
+     only appears while the remote phone's app is running; nothing reaches a
+     phone whose app iOS has suspended.
+   - This warning cannot cover the bridge phone itself going silent (no
+     signal, no power, app closed), since then nothing can be sent. The remote
+     phone shows that case on screen but does not post a notification for it.
 
 Still open:
 

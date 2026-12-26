@@ -154,6 +154,10 @@ struct SharingBanner: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        if let warning = model.bridge?.activeWarning {
+            Banner(text: "Warning sent to the other phone. " + Wording.warning(warning),
+                   systemImage: "bell.badge.fill", tint: .red)
+        }
         switch model.bridge?.state {
         case .failing(let reason):
             Banner(text: "Sharing is not working. \(reason)", systemImage: "antenna.radiowaves.left.and.right.slash", tint: .orange)

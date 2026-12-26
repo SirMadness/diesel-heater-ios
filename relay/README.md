@@ -54,6 +54,14 @@ It can see status, stop the heater, and change the power level or target
 temperature. It cannot start the heater: the message format has no start
 request, and the phone at the heater acts on nothing else.
 
+## Warnings
+
+If the heater stops answering the phone beside it for a set time, that phone
+sends a warning to the other one. Set the time on the phone at the heater,
+under Settings → "Warn if heater is silent for". The other phone shows a
+banner and posts a notification, but only while its app is running: without a
+paid Apple developer membership there are no push notifications to wake it.
+
 ## Test
 
 ```

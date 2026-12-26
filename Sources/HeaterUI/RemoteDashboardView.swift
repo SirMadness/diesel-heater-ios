@@ -15,6 +15,10 @@ struct RemoteDashboardView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
+                if let warning = remote.warning {
+                    Banner(text: "Warning from the phone at the heater. " + Wording.warning(warning),
+                           systemImage: "bell.badge.fill", tint: .red)
+                }
                 contactBanner
                 if let failure = remote.lastFailure {
                     Banner(text: failure, systemImage: "exclamationmark.bubble", tint: .orange,
@@ -60,9 +64,10 @@ struct RemoteDashboardView: View {
         } else if !remote.isLive {
             Banner(text: "The phone at the heater has stopped reporting. It may have lost signal or power, or the app there was closed. The heater's current state is unknown.",
                    systemImage: "exclamationmark.triangle.fill", tint: .red)
-        } else if remote.report?.heaterConnected == false {
-            Banner(text: "The phone at the heater has lost its Bluetooth connection to the heater. The heater's current state is unknown.",
-                   systemImage: "exclamationmark.triangle.fill", tint: .red)
+        } else if remote.report?.heaterConnected == false, remote.warning == nil {
+            // Once the warning is up it says the same thing, with how long.
+            Banner(text: "The heater is not answering the phone beside it. The heater's current state is unknown.",
+                   systemImage: "exclamationmark.triangle.fill", tint: .orange)
         }
     }
 

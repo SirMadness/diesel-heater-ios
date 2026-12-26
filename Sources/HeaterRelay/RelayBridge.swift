@@ -22,6 +22,15 @@ public final class RelayBridge {
 
     public private(set) var state: State = .stopped
     public private(set) var lastPublished: Date?
+    /// The warning currently being sent to the remote phone, if any.
+    public private(set) var activeWarning: RemoteWarning?
+
+    /// How long the heater may go without answering before the remote phone
+    /// is warned, in seconds. Nil turns the warning off.
+    public var silenceThreshold: TimeInterval? {
+        get { watch.threshold }
+        set { watch.threshold = newValue }
+    }
 
     @ObservationIgnored private let store: HeaterStore
     @ObservationIgnored private let api: any RelayAPI
@@ -31,12 +40,15 @@ public final class RelayBridge {
     @ObservationIgnored private let now: @Sendable () -> Date
 
     @ObservationIgnored private var gate = RemoteCommandGate()
+    @ObservationIgnored private var watch: SilenceWatch
     @ObservationIgnored private var lastResult: RemoteCommandResult?
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
 
     public init(store: HeaterStore, api: any RelayAPI, key: Data,
+                silenceThreshold: TimeInterval? = nil,
                 publishInterval: Duration = .seconds(5), retryDelay: Duration = .seconds(5),
                 now: @escaping @Sendable () -> Date = { Date() }) {
+        self.watch = SilenceWatch(threshold: silenceThreshold, startedAt: now())
         self.store = store
         self.api = api
         self.cipher = RelayCipher(key: key)
@@ -58,6 +70,7 @@ public final class RelayBridge {
         tasks.forEach { $0.cancel() }
         tasks = []
         state = .stopped
+        activeWarning = nil
     }
 
     private var isRunning: Bool { !tasks.isEmpty && !Task.isCancelled }
@@ -70,12 +83,17 @@ public final class RelayBridge {
     }
 
     private func publish() async {
+        // `lastKnown` is the heater's most recent answer on any connection,
+        // so this keeps counting through Bluetooth drops and reconnects.
+        let warning = watch.warning(lastResponse: store.lastKnown?.date, now: now())
+        if warning != activeWarning { activeWarning = warning }
         let report = RemoteReport(
             sentAt: now(),
-            heaterConnected: store.connection == .connected,
-            status: store.status.map(StatusPayload.init),
-            statusDate: store.confirmed?.date,
-            lastResult: lastResult)
+            heaterConnected: store.confirmed != nil,
+            status: (store.lastKnown?.status).map(StatusPayload.init),
+            statusDate: store.lastKnown?.date,
+            lastResult: lastResult,
+            warning: warning)
         do {
             try await api.putStatus(try cipher.seal(report, as: .status))
             guard isRunning else { return }

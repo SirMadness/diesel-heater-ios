@@ -36,8 +36,14 @@ public final class RemoteHeater {
     public private(set) var pending: RemoteCommand?
     public private(set) var lastFailure: String?
 
-    /// The heater's status, only while it is live and the far phone has a
-    /// Bluetooth link to the heater.
+    /// The warning in the latest report, if the phone at the heater is raising one.
+    public var warning: RemoteWarning? { report?.warning }
+
+    /// Called once each time a warning begins (not on every report that repeats it).
+    @ObservationIgnored public var onWarning: (@MainActor (RemoteWarning) -> Void)?
+
+    /// The heater's status, only while reports are live and the heater is
+    /// answering the phone beside it.
     public var liveStatus: HeaterStatus? {
         guard isLive, let report, report.heaterConnected else { return nil }
         return report.status?.status
@@ -143,9 +149,15 @@ public final class RemoteHeater {
         guard let incoming = try? cipher.open(RemoteReport.self, from: blob, as: .status) else { return }
         // Never go backwards: an older report must not replace a newer one.
         if let current = report, incoming.sentAt <= current.sentAt { return }
+        let previous = report?.warning
         report = incoming
         receivedAt = now()
         refreshLiveness()
+
+        if let warning = incoming.warning,
+           previous?.kind != warning.kind || previous?.since != warning.since {
+            onWarning?(warning)
+        }
 
         if let result = incoming.lastResult, result.id == pending?.id {
             pending = nil

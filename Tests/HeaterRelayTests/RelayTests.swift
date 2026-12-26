@@ -74,12 +74,12 @@ private struct Rig {
     let bridge: RelayBridge
     let remote: RemoteHeater
 
-    init(liveWindow: TimeInterval = 20) async {
+    init(liveWindow: TimeInterval = 20, silenceThreshold: TimeInterval? = nil) async {
         var storeConfiguration = HeaterStore.Configuration()
         storeConfiguration.pollInterval = .milliseconds(10)
         storeConfiguration.replyTimeout = .milliseconds(200)
         store = HeaterStore(transport: transport, configuration: storeConfiguration)
-        bridge = RelayBridge(store: store, api: relay, key: key,
+        bridge = RelayBridge(store: store, api: relay, key: key, silenceThreshold: silenceThreshold,
                              publishInterval: .milliseconds(15), retryDelay: .milliseconds(10))
         var remoteConfiguration = RemoteHeater.Configuration()
         remoteConfiguration.liveWindow = liveWindow
@@ -226,6 +226,54 @@ private struct Rig {
         await rig.remote.stopHeater()
         #expect(await waitUntil { rig.remote.lastFailure != nil })
         #expect(rig.remote.pending == nil)
+    }
+
+    @Test func silentHeaterRaisesWarningOnRemotePhoneAndClearsWhenItAnswers() async {
+        let rig = await Rig(silenceThreshold: 0.2)
+        defer { rig.shutDown() }
+        var announced: [RemoteWarning] = []
+        rig.remote.onWarning = { announced.append($0) }
+        #expect(rig.remote.warning == nil)
+
+        // The heater stops answering. The phone beside it stays in contact
+        // with the relay, so the warning can get through.
+        rig.transport.repliesToDrop = .max
+        #expect(await waitUntil { rig.remote.warning != nil })
+        #expect(rig.remote.warning?.kind == .heaterNotResponding)
+        #expect(rig.remote.warning?.threshold == 0.2)
+        #expect(rig.bridge.activeWarning == rig.remote.warning)
+        // Contact with the far phone is fine; it is the heater that is silent.
+        // Its last report is still passed on, marked as not current.
+        #expect(rig.remote.isLive)
+        #expect(await waitUntil { rig.remote.report?.heaterConnected == false })
+        #expect(rig.remote.liveStatus == nil)
+        #expect(rig.remote.report?.status != nil)
+
+        // Several more reports repeat the warning; it is announced only once.
+        try? await Task.sleep(for: .milliseconds(120))
+        #expect(announced.count == 1)
+
+        rig.transport.repliesToDrop = 0
+        #expect(await waitUntil { rig.remote.warning == nil })
+        #expect(rig.bridge.activeWarning == nil)
+    }
+
+    @Test func noWarningWhenTurnedOff() async throws {
+        let rig = await Rig(silenceThreshold: nil)
+        defer { rig.shutDown() }
+        rig.transport.repliesToDrop = .max
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(rig.remote.warning == nil)
+    }
+
+    @Test func thresholdCanBeChangedWhileSharing() async {
+        let rig = await Rig(silenceThreshold: 3600)
+        defer { rig.shutDown() }
+        rig.transport.repliesToDrop = .max
+        try? await Task.sleep(for: .milliseconds(150))
+        #expect(rig.remote.warning == nil)
+        rig.bridge.silenceThreshold = 0.1
+        #expect(await waitUntil { rig.remote.warning != nil })
     }
 
     @Test func oldReportWaitingInRelayIsNotShownAsLive() async throws {

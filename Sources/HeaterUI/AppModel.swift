@@ -37,15 +37,23 @@ public final class AppModel {
     public private(set) var usesFahrenheit: Bool
     public private(set) var pin: PIN
 
+    /// Minutes the heater may go unanswered before the phone at the heater
+    /// warns the remote phone. Zero turns the warning off.
+    public private(set) var silenceWarningMinutes: Int
+
     /// False where Bluetooth must not be touched (previews, the macOS demo).
     public let allowsBluetooth: Bool
 
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let notifier = WarningNotifier()
+
+    public static let silenceWarningChoices = [0, 1, 2, 5, 10, 15, 30]
 
     private enum Key {
         static let heater = "savedHeater"
         static let fahrenheit = "usesFahrenheit"
         static let pin = "pin"
+        static let silenceWarning = "silenceWarningMinutes"
     }
 
     public init(allowsBluetooth: Bool = true, defaults: UserDefaults = .standard) {
@@ -53,6 +61,7 @@ public final class AppModel {
         self.defaults = defaults
         usesFahrenheit = defaults.bool(forKey: Key.fahrenheit)
         pin = (defaults.object(forKey: Key.pin) as? Int).flatMap(PIN.init) ?? .factoryDefault
+        silenceWarningMinutes = defaults.object(forKey: Key.silenceWarning) as? Int ?? 2
 
         guard allowsBluetooth else { return }
         if let pairing = PairingVault.load(.remote) {
@@ -113,6 +122,16 @@ public final class AppModel {
         startBridge(pairing)
     }
 
+    public func setSilenceWarningMinutes(_ minutes: Int) {
+        silenceWarningMinutes = max(0, minutes)
+        defaults.set(silenceWarningMinutes, forKey: Key.silenceWarning)
+        bridge?.silenceThreshold = silenceThreshold
+    }
+
+    private var silenceThreshold: TimeInterval? {
+        silenceWarningMinutes > 0 ? TimeInterval(silenceWarningMinutes * 60) : nil
+    }
+
     public func stopSharing() {
         bridge?.stop()
         bridge = nil
@@ -132,12 +151,15 @@ public final class AppModel {
         let remote = RemoteHeater(api: HTTPRelayAPI(pairing: pairing), key: pairing.key)
         self.remote = remote
         source = .remote
+        notifier.prepare()
+        remote.onWarning = { [notifier] warning in notifier.announce(warning) }
         remote.start()
     }
 
     private func startBridge(_ pairing: RelayPairing) {
         guard let store else { return }
-        let bridge = RelayBridge(store: store, api: HTTPRelayAPI(pairing: pairing), key: pairing.key)
+        let bridge = RelayBridge(store: store, api: HTTPRelayAPI(pairing: pairing), key: pairing.key,
+                                 silenceThreshold: silenceThreshold)
         self.bridge = bridge
         sharing = pairing
         bridge.start()

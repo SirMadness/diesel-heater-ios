@@ -41,6 +41,23 @@ enum Wording {
         String(format: "%.1f V", volts)
     }
 
+    /// "45 seconds", "1 minute", "5 minutes".
+    static func duration(_ seconds: TimeInterval) -> String {
+        if seconds < 60 {
+            let value = Int(seconds.rounded())
+            return "\(value) second" + (value == 1 ? "" : "s")
+        }
+        let minutes = Int((seconds / 60).rounded())
+        return "\(minutes) minute" + (minutes == 1 ? "" : "s")
+    }
+
+    static func warning(_ warning: RemoteWarning) -> String {
+        switch warning.kind {
+        case .heaterNotResponding:
+            "The heater has not answered the phone beside it for over \(duration(warning.threshold)), since \(warning.since.formatted(date: .omitted, time: .shortened)). Its state is unknown."
+        }
+    }
+
     static func transportError(_ error: TransportError) -> String {
         switch error {
         case .notConnected: "Not connected."

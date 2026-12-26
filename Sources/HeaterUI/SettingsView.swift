@@ -37,6 +37,8 @@ struct SettingsView: View {
                         Button("Cause fault E-03") { transport.heater.injectFault(code: 3) }
                         Button("Clear fault") { transport.heater.clearFault() }
                         Button("Drop the connection") { transport.dropLink() }
+                        Button("Stop answering") { transport.repliesToDrop = .max }
+                        Button("Answer again") { transport.repliesToDrop = 0 }
                     }
                 }
 

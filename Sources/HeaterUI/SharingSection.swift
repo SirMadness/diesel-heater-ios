@@ -11,6 +11,22 @@ struct SharingSection: View {
     @State private var problem: String?
 
     var body: some View {
+        sharingControls
+        Section {
+            Picker("Warn if heater is silent for", selection: Binding(
+                get: { model.silenceWarningMinutes },
+                set: { model.setSilenceWarningMinutes($0) })) {
+                ForEach(AppModel.silenceWarningChoices, id: \.self) { minutes in
+                    Text(minutes == 0 ? "Never" : Wording.duration(TimeInterval(minutes * 60))).tag(minutes)
+                }
+            }
+        } footer: {
+            Text("While sharing, if the heater stops answering this phone for this long, a warning is sent to the other phone. The other phone shows it, and plays a notification, only while its app is running.")
+        }
+    }
+
+    @ViewBuilder
+    private var sharingControls: some View {
         if let pairing = model.sharing {
             Section {
                 ShareLink(item: pairing.link) {

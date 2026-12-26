@@ -72,20 +72,69 @@ public struct RemoteCommandResult: Codable, Equatable, Sendable {
 public struct RemoteReport: Codable, Equatable, Sendable {
     /// When the phone at the heater sent this.
     public var sentAt: Date
-    /// Whether that phone currently has a Bluetooth link to the heater.
+    /// Whether the heater is currently answering that phone. When false,
+    /// `status` is history, not the heater's present state.
     public var heaterConnected: Bool
-    /// The heater's latest confirmed status; nil when it has none.
+    /// The heater's most recent report to that phone, however old; nil if it
+    /// has never reported.
     public var status: StatusPayload?
+    /// When the heater made that report.
     public var statusDate: Date?
     public var lastResult: RemoteCommandResult?
+    /// Set while the phone at the heater is raising a warning.
+    public var warning: RemoteWarning?
 
     public init(sentAt: Date, heaterConnected: Bool, status: StatusPayload? = nil,
-                statusDate: Date? = nil, lastResult: RemoteCommandResult? = nil) {
+                statusDate: Date? = nil, lastResult: RemoteCommandResult? = nil,
+                warning: RemoteWarning? = nil) {
         self.sentAt = sentAt
         self.heaterConnected = heaterConnected
         self.status = status
         self.statusDate = statusDate
         self.lastResult = lastResult
+        self.warning = warning
+    }
+}
+
+/// A warning the phone at the heater sends to the remote phone.
+public struct RemoteWarning: Codable, Equatable, Sendable {
+    public enum Kind: String, Codable, Sendable {
+        /// The heater has not answered the phone beside it for the set time.
+        case heaterNotResponding
+    }
+
+    public var kind: Kind
+    /// When the heater last answered, or when checking began if it never has.
+    public var since: Date
+    /// The silence, in seconds, that was allowed before warning.
+    public var threshold: TimeInterval
+
+    public init(kind: Kind, since: Date, threshold: TimeInterval) {
+        self.kind = kind
+        self.since = since
+        self.threshold = threshold
+    }
+}
+
+/// Decides when the heater has been silent long enough to warn about.
+public struct SilenceWatch: Sendable {
+    /// Allowed silence in seconds; nil turns the warning off.
+    public var threshold: TimeInterval?
+    /// When checking began. Silence before this does not count, so a phone
+    /// that has only just started sharing does not warn straight away.
+    public let startedAt: Date
+
+    public init(threshold: TimeInterval?, startedAt: Date) {
+        self.threshold = threshold
+        self.startedAt = startedAt
+    }
+
+    /// - Parameter lastResponse: when the heater last answered, if ever.
+    public func warning(lastResponse: Date?, now: Date) -> RemoteWarning? {
+        guard let threshold, threshold > 0 else { return nil }
+        let since = max(lastResponse ?? startedAt, startedAt)
+        guard now.timeIntervalSince(since) >= threshold else { return nil }
+        return RemoteWarning(kind: .heaterNotResponding, since: since, threshold: threshold)
     }
 }
 
