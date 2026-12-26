@@ -138,8 +138,8 @@ Settled (2026-12-26):
    (free Apple ID: builds expire after 7 days; paid membership: 1 year, plus
    TestFlight). No App Store review work.
 3. **Minimum iOS** — 17.
-4. **Licence** — open source. Licence choice still open (MIT proposed), and
-   must be compatible with any prior-art code or docs we borrow from.
+4. **Licence** — MIT. Anything borrowed from prior art
+   must be licence-compatible.
 
 Still open:
 
