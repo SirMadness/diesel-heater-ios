@@ -217,15 +217,22 @@ private let powerOn = Command.setPower(true).frame(pin: .factoryDefault)
         #expect(store.status == report)
     }
 
-    @Test func commandsAreSentOneAtATimeInOrder() async throws {
+    /// Two commands issued together must not overlap on the link: if the
+    /// second were sent before the first was answered, one reply would be
+    /// lost and that command would fail.
+    @Test func commandsIssuedTogetherAreSentOneAtATime() async throws {
         let (store, transport) = await connected()
         transport.replyDelay = .milliseconds(10)
         async let first: Void = store.setTarget(3)
         async let second: Void = store.setTarget(8)
         _ = try await (first, second)
+
+        // Which of the two starts first is up to the scheduler.
         let targets = transport.sentFrames.compactMap { Command.parse($0)?.command }.filter { $0 != .requestStatus }
-        #expect(targets == [.setTarget(3), .setTarget(8)])
-        #expect(store.status?.level == 8)
+        #expect(Set(targets.map(\.argument)) == [3, 8])
+        #expect(targets.count == 2)
+        #expect(store.status?.level == Int(targets[1].argument))
+        #expect(store.lastFailure == nil)
     }
 
     @Test func snapshotCarriesTheTimeItWasReceived() async {

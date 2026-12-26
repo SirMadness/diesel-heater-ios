@@ -21,6 +21,7 @@ them.
 | `BLETransport` and device scanner | Written and compiling; **never run against a heater** |
 | App screens (pairing, dashboard, settings) and Xcode project | Done. Run in the iPhone simulator in demo mode: start, mode switch, target change and fault display checked by hand |
 | Error-code meanings | Not built. The app shows the raw code (`E-03`) only |
+| Remote monitoring: relay server, bridge, remote screen | Done. Tested end to end with two simulators and a relay on the same Mac: status, remote target change, remote stop, and loss of contact. **Not yet run over the internet or on real phones** |
 
 Not yet done from later phases: install on a real iPhone with the free Apple
 ID, any test with real Bluetooth, VoiceOver and Dynamic Type passes, app icon.
@@ -47,8 +48,14 @@ ID, any test with real Bluetooth, VoiceOver and Dynamic Type passes, app icon.
 - Multiple heaters, fuel-pump priming, advanced settings
 - Apple Watch companion
 
-**Out of scope:** remote control over the internet (needs extra hardware such as
-an ESP32 bridge), Android, firmware modification.
+**Remote monitoring** (added 2026-12-26, see decision 6): a second iPhone
+watches the heater over the internet through a self-run relay, using the first
+iPhone, left at the heater, as the bridge. The remote phone can stop the heater
+and change its target. It cannot start it.
+
+**Out of scope:** remote start, Android, firmware modification, a dedicated
+hardware bridge (an ESP32 would do the bridge's job more reliably than a phone;
+not planned for now).
 
 ## 2. Key technical facts
 
@@ -196,6 +203,21 @@ Settled (2026-12-26):
 4. **Licence** — MIT. Anything borrowed from prior art
    must be licence-compatible.
 
+6. **Remote monitoring** — through a relay the owner runs (`relay/`), with a
+   second iPhone as the bridge at the heater. No paid Apple membership, so no
+   iCloud or push: the remote phone shows status only while its app is open,
+   and there are no alerts. Rules:
+   - The remote phone may stop the heater and change the target. It may not
+     start it. The relay message format has no start request, and the bridge
+     acts only on the two permitted requests.
+   - Messages are encrypted and authenticated between the phones
+     (ChaCha20-Poly1305, key carried in the sharing link). The relay cannot
+     read or forge them.
+   - The bridge refuses requests more than 60 seconds old and repeats of one
+     it has seen.
+   - The remote phone treats status as current for 20 seconds after a report.
+     After that it shows the state as unknown and sends nothing.
+
 Still open:
 
 5. **Scheduled start** — acceptable to rely on the heater's own timer (if it has one) rather than the phone? iOS cannot reliably wake an app at a set time to send a BLE command. Decide after the Phase 1 capture shows whether this heater reports its timer fields.
@@ -230,6 +252,9 @@ see `References.md`. The others are not yet read.
 | Free Apple ID does not allow a capability a v1.1 feature needs | Widget or similar cut, or paid membership needed | Verify in Phase 3 before planning v1.1; MVP needs only Bluetooth |
 | Free-provisioned build expires after 7 days | App stops opening until re-installed | Re-install from Xcode weekly; paid membership if this becomes a nuisance |
 | Raw Bluetooth traces contain traffic from other devices | Private data published with the repository | Commit extracted heater frames only; keep raw traces local |
+| Bridge phone stops reporting (app closed, iOS update, 7-day build expiry, cold, no signal) | Remote phone loses sight of the heater while it may be running | Remote phone says contact is lost within 20 seconds rather than showing old status; no alert is possible without push, so the owner has to look |
+| Sharing link leaks | Someone else can watch the heater, stop it and change its target | Link is sent directly between the phones; stop and restart sharing to invalidate it; start is impossible remotely regardless |
+| Relay unreachable or compromised | No remote view; or an attacker holds the traffic | Both phones show the relay error; traffic is encrypted and authenticated end to end, old or repeated requests are refused |
 | Safety: remote start of a combustion appliance | Harm, liability | Safety invariants in `HeaterStore`, confirmations, honest state display, safety notice, no unattended automation in MVP |
 
 ## 8. What is needed from you
@@ -239,3 +264,5 @@ see `References.md`. The others are not yet read.
 - The full capture (Step 2) with the vendor app, about 30 minutes
 - A decision on scheduled start (section 6, item 5) once the capture shows what
   the heater's own timer supports
+- For remote monitoring: somewhere to run the relay that both phones can reach
+  (see `relay/README.md`), and a data connection for the phone in the van

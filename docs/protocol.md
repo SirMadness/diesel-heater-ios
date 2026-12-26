@@ -158,3 +158,6 @@ display does, `E-0x`) alongside any text.
 6. Error-code mapping (compare one induced fault with the display)
 7. Whether timer and settings fields are populated (encrypted variants)
 8. Polling interval the vendor app uses
+9. Altitude units. The S5D225A has automatic altitude compensation (owner,
+   2026-12-26), so the field should hold a live reading: compare it with the
+   known elevation to tell metres from tenths

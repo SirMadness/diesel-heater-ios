@@ -6,6 +6,8 @@ import SwiftUI
 struct PairingView: View {
     @Environment(AppModel.self) private var model
     @State private var scanner = BLEScanner()
+    @State private var link = ""
+    @State private var linkProblem: String?
 
     var body: some View {
         List {
@@ -56,6 +58,24 @@ struct PairingView: View {
                 Text("The demo is a simulated heater inside the app. Nothing is sent over Bluetooth.")
             }
 
+            Section {
+                TextField("Paste the sharing link", text: $link)
+                    .autocorrectionDisabled()
+                    #if os(iOS)
+                    .textInputAutocapitalization(.never)
+                    #endif
+                Button("Monitor remotely") { startRemote() }
+                .frame(minHeight: 44)
+                .disabled(link.isEmpty)
+                if let linkProblem {
+                    Text(linkProblem).foregroundStyle(.red).font(.footnote)
+                }
+            } header: {
+                Text("Monitor a heater remotely")
+            } footer: {
+                Text("For a second phone. On the phone at the heater, open Settings, start sharing, and send the link here.")
+            }
+
             Section("Safety") {
                 SafetyNotice()
             }
@@ -63,6 +83,14 @@ struct PairingView: View {
         .navigationTitle("Choose heater")
         .onAppear { if model.allowsBluetooth { scanner.start() } }
         .onDisappear { scanner.stop() }
+    }
+
+    private func startRemote() {
+        do {
+            try model.startRemote(link: link)
+        } catch {
+            linkProblem = SharingSection.describe(error)
+        }
     }
 }
 

@@ -17,13 +17,12 @@ struct DashboardView: View {
                     Banner(text: Wording.failure(failure), systemImage: "exclamationmark.bubble",
                            tint: .orange, dismiss: { store.dismissFailure() })
                 }
+                if model.bridge != nil { SharingBanner() }
                 if let status = store.status {
-                    if status.hasFault { faultBanner(status) }
-                    stateCard(status)
-                    readings(status)
+                    StatusPanel(status: status, usesFahrenheit: model.usesFahrenheit)
                     controls(status)
                 } else {
-                    noStatusCard
+                    NoStatusCard(last: store.lastKnown.map { ($0.status, $0.date) })
                 }
             }
             .padding()
@@ -47,55 +46,6 @@ struct DashboardView: View {
 
     // MARK: - Sections
 
-    private func faultBanner(_ status: HeaterStatus) -> some View {
-        Banner(text: "The heater reports fault \(Wording.faultCode(status.errorCode)). The meaning of this code has not been confirmed for this heater yet; check the heater's display and manual.",
-               systemImage: "exclamationmark.triangle.fill", tint: .red)
-    }
-
-    private func stateCard(_ status: HeaterStatus) -> some View {
-        VStack(spacing: 6) {
-            Text(Wording.step(status.step))
-                .font(.largeTitle.bold())
-            Text(targetSummary(status))
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 24)
-        .background(.quaternary, in: RoundedRectangle(cornerRadius: 16))
-        .accessibilityElement(children: .combine)
-    }
-
-    private var noStatusCard: some View {
-        VStack(spacing: 8) {
-            Text("No live status")
-                .font(.title2.bold())
-            if let last = store.lastKnown {
-                Text("Last report at \(last.date.formatted(date: .omitted, time: .standard)): \(Wording.step(last.status.step)). It may have changed since.")
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(.secondary)
-            } else {
-                Text("The heater has not reported its state yet.")
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(24)
-        .background(.quaternary, in: RoundedRectangle(cornerRadius: 16))
-    }
-
-    private func readings(_ status: HeaterStatus) -> some View {
-        Grid(horizontalSpacing: 12, verticalSpacing: 12) {
-            GridRow {
-                Reading(title: "Cabin", value: Wording.temperature(status.cabinTemperature, fahrenheit: model.usesFahrenheit))
-                Reading(title: "Heater body", value: Wording.temperature(Double(status.caseTemperature), fahrenheit: model.usesFahrenheit))
-            }
-            GridRow {
-                Reading(title: "Supply", value: Wording.voltage(status.supplyVoltage))
-                Reading(title: "Altitude", value: "\(status.altitude) m")
-            }
-        }
-    }
-
     @ViewBuilder
     private func controls(_ status: HeaterStatus) -> some View {
         let busy = store.activeCommand != nil
@@ -111,15 +61,15 @@ struct DashboardView: View {
             }
             .pickerStyle(.segmented)
 
-            if let mode = status.mode.controlMode {
-                targetStepper(status, mode: mode)
+            TargetStepper(status: status, usesFahrenheit: model.usesFahrenheit) { value in
+                send { try await store.setTarget(value) }
             }
 
             if status.isOn {
                 Button {
                     send { try await store.setPower(false) }
                 } label: {
-                    powerLabel("Stop heater", systemImage: "stop.fill")
+                    PowerLabel(title: "Stop heater", systemImage: "stop.fill")
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.red)
@@ -127,7 +77,7 @@ struct DashboardView: View {
                 Button {
                     confirmingStart = true
                 } label: {
-                    powerLabel("Start heater", systemImage: "flame.fill")
+                    PowerLabel(title: "Start heater", systemImage: "flame.fill")
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(status.hasFault)
@@ -139,84 +89,9 @@ struct DashboardView: View {
         }
     }
 
-    private func targetStepper(_ status: HeaterStatus, mode: ControlMode) -> some View {
-        let value = mode == .level ? status.level : status.targetTemperature ?? Limits.temperatureCelsius.lowerBound
-        let range = mode == .level ? Limits.level : Limits.temperatureCelsius
-        let text = mode == .level
-            ? "Level \(value)"
-            : Wording.temperature(Double(value), fahrenheit: model.usesFahrenheit)
-
-        return HStack {
-            stepButton("minus", label: "Decrease", enabled: value > range.lowerBound) {
-                try await store.setTarget(value - 1)
-            }
-            Spacer()
-            VStack {
-                Text(text).font(.title.bold().monospacedDigit())
-                Text(mode == .level ? "Power level" : "Target temperature")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            .accessibilityElement(children: .combine)
-            Spacer()
-            stepButton("plus", label: "Increase", enabled: value < range.upperBound) {
-                try await store.setTarget(value + 1)
-            }
-        }
-    }
-
-    private func stepButton(_ systemImage: String, label: String, enabled: Bool,
-                            action: @escaping @MainActor () async throws -> Void) -> some View {
-        Button {
-            send(action)
-        } label: {
-            Image(systemName: systemImage)
-                .font(.title2.bold())
-                .frame(width: 64, height: 64)
-        }
-        .buttonStyle(.bordered)
-        .disabled(!enabled)
-        .accessibilityLabel(label)
-    }
-
-    private func powerLabel(_ title: String, systemImage: String) -> some View {
-        Label(title, systemImage: systemImage)
-            .font(.title3.bold())
-            .frame(maxWidth: .infinity, minHeight: 56)
-    }
-
-    private func targetSummary(_ status: HeaterStatus) -> String {
-        switch status.mode {
-        case .level:
-            "Power level \(status.level)"
-        case .thermostat:
-            "Thermostat" + (status.targetTemperature.map {
-                ", target " + Wording.temperature(Double($0), fahrenheit: model.usesFahrenheit)
-            } ?? "")
-        case .none, .unknown:
-            status.isOn ? "On" : "Idle"
-        }
-    }
-
     /// Runs a command. Failures are recorded by the store and shown as a banner.
     private func send(_ action: @escaping @MainActor () async throws -> Void) {
         Task { try? await action() }
-    }
-}
-
-private struct Reading: View {
-    let title: String
-    let value: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.title2.monospacedDigit())
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding()
-        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
-        .accessibilityElement(children: .combine)
     }
 }
 

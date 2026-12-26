@@ -11,12 +11,20 @@ public struct RootView: View {
 
     public var body: some View {
         NavigationStack {
-            if let store = model.store {
+            if let remote = model.remote {
+                RemoteDashboardView(remote: remote)
+            } else if let store = model.store {
                 DashboardView(store: store)
             } else {
                 PairingView()
             }
         }
         .environment(model)
+        #if canImport(UIKit)
+        // The phone at the heater has to stay awake to keep reporting.
+        .onChange(of: model.bridge != nil, initial: true) { _, sharing in
+            UIApplication.shared.isIdleTimerDisabled = sharing
+        }
+        #endif
     }
 }

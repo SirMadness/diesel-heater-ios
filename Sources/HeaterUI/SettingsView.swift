@@ -40,6 +40,8 @@ struct SettingsView: View {
                     }
                 }
 
+                SharingSection()
+
                 Section {
                     Button(model.source == .demo ? "Leave demo" : "Forget this heater", role: .destructive) {
                         dismiss()

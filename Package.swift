@@ -2,7 +2,7 @@
 import PackageDescription
 
 // HeaterProtocol and HeaterKit are pure Swift and build on Linux (CI).
-// HeaterBLE and HeaterUI need Apple frameworks and are left out there.
+// HeaterBLE, HeaterRelay and HeaterUI need Apple frameworks and are left out there.
 
 var products: [Product] = [
     .library(name: "HeaterProtocol", targets: ["HeaterProtocol"]),
@@ -22,7 +22,9 @@ products += [
 ]
 targets += [
     .target(name: "HeaterBLE", dependencies: ["HeaterKit"]),
-    .target(name: "HeaterUI", dependencies: ["HeaterKit", "HeaterBLE"]),
+    .target(name: "HeaterRelay", dependencies: ["HeaterKit"]),
+    .target(name: "HeaterUI", dependencies: ["HeaterKit", "HeaterBLE", "HeaterRelay"]),
+    .testTarget(name: "HeaterRelayTests", dependencies: ["HeaterRelay"]),
 ]
 #endif
 

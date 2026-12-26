@@ -17,9 +17,13 @@ Target hardware: Vevor S5D225A (12 V), the unit that pairs with the AirHeaterBLE
 - `Sources/HeaterKit` — transport interface, simulated heater, and
   `HeaterStore` (connection, polling, commands, safety rules)
 - `Sources/HeaterBLE` — CoreBluetooth transport and device scanner
+- `Sources/HeaterRelay` — remote monitoring: encryption, relay client, the
+  bridge on the phone at the heater, and the remote phone's model
 - `Sources/HeaterUI` — SwiftUI screens
 - `App/` — the Xcode project; a thin shell that shows `HeaterUI`
-- `Tests/` — unit tests for the first two (they also run on Linux CI)
+- `relay/` — the relay server (Python, standard library only) and its tests
+- `Tests/` — unit tests; those for `HeaterProtocol` and `HeaterKit` also run
+  on Linux CI
 - `docs/` — project plan, draft protocol spec, capture guide, references
 
 ## Build and test
@@ -40,6 +44,15 @@ Open `App/DieselHeater.xcodeproj` in Xcode.
   team (a free Apple ID works) and change the bundle identifier to one of your
   own. With a free Apple ID the app stops opening after 7 days; run it from
   Xcode again to renew it.
+
+## Remote monitoring
+
+A second iPhone can watch the heater from anywhere through a relay you run
+yourself. The phone at the heater stays connected over Bluetooth, plugged in,
+with the app open, and shares status through the relay. The second phone can
+stop the heater and change its target but cannot start it. Messages are
+encrypted between the two phones; the relay cannot read them. See
+[relay/README.md](relay/README.md).
 
 ## Safety
 
