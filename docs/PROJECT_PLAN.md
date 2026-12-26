@@ -3,11 +3,27 @@
 An iPhone app to monitor and control a Vevor (and compatible Chinese-made) diesel
 air heater over Bluetooth Low Energy.
 
-Status: Phase 0 done; Phase 1 in progress — draft spec in `protocol.md`,
-awaiting captures (`capture-guide.md`). The next action is Step 1 of the capture
+Status: everything that does not depend on the heater is built and tested
+against a simulated heater (see "Built so far" below). Phase 1 is still waiting
+on captures (`capture-guide.md`); the next action is Step 1 of the capture
 guide, which settles the protocol variant. Items marked **VERIFY** come from
 prior art and must be confirmed against the real heater before code depends on
 them.
+
+### Built so far (2026-12-26)
+
+| Piece | State |
+|---|---|
+| Command encoder, XOR step, notification reassembly | Done, unit-tested. Command frames match the six reference vectors in `protocol.md` |
+| Status decoder | **Provisional.** `DraftPlainAA55Codec` implements the plain `AA 55` layout from the draft spec so the rest of the app has a byte format to exchange. To be corrected or replaced once the capture shows the real layout |
+| Simulated heater and `MockTransport` | Done. Behaviour is a guess where the spec is silent (for example, a wrong PIN gets no reply) |
+| `HeaterStore` (polling, timeouts, reconnect, safety rules) | Done, tested against the simulated heater |
+| `BLETransport` and device scanner | Written and compiling; **never run against a heater** |
+| App screens (pairing, dashboard, settings) and Xcode project | Done. Run in the iPhone simulator in demo mode: start, mode switch, target change and fault display checked by hand |
+| Error-code meanings | Not built. The app shows the raw code (`E-03`) only |
+
+Not yet done from later phases: install on a real iPhone with the free Apple
+ID, any test with real Bluetooth, VoiceOver and Dynamic Type passes, app icon.
 
 ## 1. Goal and scope
 
