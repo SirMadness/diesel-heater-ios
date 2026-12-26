@@ -134,9 +134,11 @@ Settled (2026-12-26):
 1. **Heater** — Vevor S5D225A, 12 V DC, Bluetooth, vendor app AirHeaterBLE.
    This puts it in the AA55 / AA66 protocol family; which of the four
    sub-variants (plain or XOR-encrypted) is settled by the first capture.
-2. **Distribution** — personal use. Phase 6 shrinks to installing from Xcode
-   (free Apple ID: builds expire after 7 days; paid membership: 1 year, plus
-   TestFlight). No App Store review work.
+2. **Distribution** — personal use, native app built on the owner's Mac with a
+   free Apple ID (builds expire after 7 days and are re-installed from Xcode).
+   The paid membership (1-year builds, TestFlight) is deferred. A web app or
+   Python app was considered and rejected: no background use, widgets or Siri.
+   No App Store review work.
 3. **Minimum iOS** — 17.
 4. **Licence** — MIT. Anything borrowed from prior art
    must be licence-compatible.
