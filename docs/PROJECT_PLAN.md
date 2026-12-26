@@ -3,7 +3,7 @@
 An iPhone app to monitor and control a Vevor (and compatible Chinese-made) diesel
 air heater over Bluetooth Low Energy.
 
-Status: draft plan, nothing built yet. Items marked **VERIFY** come from memory of
+Status: Phase 0 done; Phase 1 in progress — draft spec in `protocol.md`, awaiting captures (`capture-guide.md`). Items marked **VERIFY** come from memory of
 community reverse-engineering work and must be confirmed against a real heater
 before code depends on them.
 
