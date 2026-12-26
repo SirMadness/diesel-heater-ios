@@ -26,6 +26,17 @@ public enum ControlMode: UInt8, Sendable, Equatable, CaseIterable {
 public enum Limits {
     public static let level = 1...10
     public static let temperatureCelsius = 8...36
+    /// The Celsius range converted. Not confirmed on the heater.
+    public static let temperatureFahrenheit = 46...97
+
+    public static func temperature(in unit: TemperatureUnit) -> ClosedRange<Int> {
+        unit == .fahrenheit ? temperatureFahrenheit : temperatureCelsius
+    }
+}
+
+public enum TemperatureUnit: String, Sendable, Equatable, Codable {
+    case celsius
+    case fahrenheit
 }
 
 /// A command sent from the phone to the heater.
@@ -36,7 +47,7 @@ public enum Command: Sendable, Equatable {
     case requestStatus
     case setMode(ControlMode)
     case setPower(Bool)
-    /// A level (1–10) or a temperature in °C; the heater interprets it by its
+    /// A level (1–10) or a temperature in the heater's own unit; the heater interprets it by its
     /// current mode.
     case setTarget(UInt8)
 

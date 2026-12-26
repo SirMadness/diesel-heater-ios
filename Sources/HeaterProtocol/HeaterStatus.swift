@@ -76,8 +76,10 @@ public struct HeaterStatus: Sendable, Equatable {
     public var mode: RunningMode
     /// Power level, 1–10.
     public var level: Int
-    /// Target cabin temperature in °C; nil unless in thermostat mode.
+    /// Target cabin temperature in `targetUnit`; nil unless in thermostat mode.
     public var targetTemperature: Int?
+    /// The unit the heater is set to. Targets are read and sent in this unit.
+    public var targetUnit: TemperatureUnit
     public var supplyVoltage: Double
     /// Heater body temperature, °C.
     public var caseTemperature: Int
@@ -89,7 +91,8 @@ public struct HeaterStatus: Sendable, Equatable {
     public var errorCode: Int
 
     public init(isOn: Bool = false, step: RunningStep = .standby, mode: RunningMode = .level,
-                level: Int = 1, targetTemperature: Int? = nil, supplyVoltage: Double = 12.6,
+                level: Int = 1, targetTemperature: Int? = nil,
+                targetUnit: TemperatureUnit = .celsius, supplyVoltage: Double = 12.6,
                 caseTemperature: Int = 20, cabinTemperature: Double = 20, altitude: Int = 0,
                 errorCode: Int = 0) {
         self.isOn = isOn
@@ -97,6 +100,7 @@ public struct HeaterStatus: Sendable, Equatable {
         self.mode = mode
         self.level = level
         self.targetTemperature = targetTemperature
+        self.targetUnit = targetUnit
         self.supplyVoltage = supplyVoltage
         self.caseTemperature = caseTemperature
         self.cabinTemperature = cabinTemperature

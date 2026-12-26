@@ -37,6 +37,11 @@ enum Wording {
         return "\(Int(value.rounded()))°\(fahrenheit ? "F" : "C")"
     }
 
+    /// A target temperature, shown in the unit the heater itself is set to.
+    static func target(_ value: Int, unit: TemperatureUnit) -> String {
+        "\(value)°\(unit == .fahrenheit ? "F" : "C")"
+    }
+
     static func voltage(_ volts: Double) -> String {
         String(format: "%.1f V", volts)
     }

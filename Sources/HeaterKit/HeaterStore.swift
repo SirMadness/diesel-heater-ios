@@ -96,7 +96,7 @@ public final class HeaterStore {
     @ObservationIgnored private var linkLossWaiter: CheckedContinuation<Void, Never>?
 
     public init(transport: any HeaterTransport,
-                codec: any StatusCodec = DraftPlainAA55Codec(),
+                codec: any StatusCodec = AutoStatusCodec(),
                 pin: PIN = .factoryDefault,
                 configuration: Configuration = Configuration(),
                 now: @escaping @Sendable () -> Date = { Date() }) {
@@ -253,15 +253,16 @@ public final class HeaterStore {
         try await run(.setMode(mode))
     }
 
-    /// Sets the power level (in level mode) or the target temperature in °C
+    /// Sets the power level (in level mode) or the target temperature in the
+    /// heater's unit
     /// (in thermostat mode), according to the mode the heater last reported.
     public func setTarget(_ value: Int) async throws(HeaterError) {
         let command = Command.setTarget(UInt8(clamping: value))
         try await perform(command) { () throws(HeaterError) in
-            guard let mode = self.status?.mode.controlMode else {
+            guard let status = self.status, let mode = status.mode.controlMode else {
                 throw self.connection == .connected ? .modeNotConfirmed : .notConnected
             }
-            let allowed = mode == .level ? Limits.level : Limits.temperatureCelsius
+            let allowed = mode == .level ? Limits.level : Limits.temperature(in: status.targetUnit)
             guard allowed.contains(value) else {
                 throw .targetOutOfRange(allowed: allowed)
             }

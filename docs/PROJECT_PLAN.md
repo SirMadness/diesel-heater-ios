@@ -15,7 +15,7 @@ them.
 | Piece | State |
 |---|---|
 | Command encoder, XOR step, notification reassembly | Done, unit-tested. Command frames match the six reference vectors in `protocol.md` |
-| Status decoder | **Provisional.** `DraftPlainAA55Codec` implements the plain `AA 55` layout from the draft spec so the rest of the app has a byte format to exchange. To be corrected or replaced once the capture shows the real layout |
+| Status decoder | **Matches the heater's layout** as of the 2026-12-26 capture: `EncodedAA66Codec` decodes the XOR-encoded 48-byte `AA 66` frame, tested against the captured reply. Field units for altitude, case and cabin temperature are still unchecked (`protocol.md` §8). The draft `AA 55` decoder is kept only as a fallback |
 | Simulated heater and `MockTransport` | Done. Behaviour is a guess where the spec is silent (for example, a wrong PIN gets no reply) |
 | `HeaterStore` (polling, timeouts, reconnect, safety rules) | Done, tested against the simulated heater |
 | `BLETransport` and device scanner | Written and compiling; **never run against a heater** |
@@ -63,7 +63,7 @@ not planned for now).
 |---|---|---|
 | Transport | BLE GATT, UART-style service `0xFFE0` with one notify/write characteristic `0xFFE1` | **VERIFY** — newer controllers use a different service |
 | Framing | Short binary frames with `0xAA 0x55` header, PIN (default 1234), command, argument, checksum | **VERIFY** |
-| Variants | Four status layouts (AA55 / AA66, each plain or XOR-encoded); see `protocol.md` | **VERIFY** which one this unit sends |
+| Variants | Four status layouts (AA55 / AA66, each plain or XOR-encoded); see `protocol.md` | **Confirmed 2026-12-26:** this unit sends XOR-encoded AA66 |
 | Status delivery | Request/response only: the heater sends status when polled, nothing unsolicited | **VERIFY** — decides whether any background monitoring is possible |
 | Notification size | A 48-byte encoded status frame may arrive split across several notifications if the heater's BLE module uses the minimum packet size | **VERIFY** — decoder reassembles either way |
 | Write type | Write with response | **VERIFY** — FFE1-style modules often use write without response |

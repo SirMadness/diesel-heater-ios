@@ -13,7 +13,7 @@ Target hardware: Vevor S5D225A (12 V), the unit that pairs with the AirHeaterBLE
 ## Layout
 
 - `Sources/HeaterProtocol` — pure Swift: command frames, XOR step,
-  notification reassembly, status model and a provisional status decoder
+  notification reassembly, status model and a status decoder for the heater's layout
 - `Sources/HeaterKit` — transport interface, simulated heater, and
   `HeaterStore` (connection, polling, commands, safety rules)
 - `Sources/HeaterBLE` — CoreBluetooth transport and device scanner

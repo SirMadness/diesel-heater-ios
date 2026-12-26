@@ -45,7 +45,7 @@ struct StatusPanel: View {
             "Power level \(status.level)"
         case .thermostat:
             "Thermostat" + (status.targetTemperature.map {
-                ", target " + Wording.temperature(Double($0), fahrenheit: usesFahrenheit)
+                ", target " + Wording.target($0, unit: status.targetUnit)
             } ?? "")
         case .none, .unknown:
             status.isOn ? "On" : "Idle"
@@ -89,14 +89,14 @@ struct TargetStepper: View {
 
     var body: some View {
         if let mode = status.mode.controlMode {
-            let value = mode == .level ? status.level : status.targetTemperature ?? Limits.temperatureCelsius.lowerBound
-            let range = mode == .level ? Limits.level : Limits.temperatureCelsius
+            let range = mode == .level ? Limits.level : Limits.temperature(in: status.targetUnit)
+            let value = mode == .level ? status.level : status.targetTemperature ?? range.lowerBound
 
             HStack {
                 button("minus", label: "Decrease", enabled: value > range.lowerBound) { onChange(value - 1) }
                 Spacer()
                 VStack {
-                    Text(mode == .level ? "Level \(value)" : Wording.temperature(Double(value), fahrenheit: usesFahrenheit))
+                    Text(mode == .level ? "Level \(value)" : Wording.target(value, unit: status.targetUnit))
                         .font(.title.bold().monospacedDigit())
                     Text(mode == .level ? "Power level" : "Target temperature")
                         .font(.caption)

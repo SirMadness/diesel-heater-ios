@@ -263,6 +263,18 @@ private let powerOn = Command.setPower(true).frame(pin: .factoryDefault)
         #expect(heater.handle(commandFrame: powerOn, codec: codec)?[2] == 3)
     }
 
+    @Test func fahrenheitHeaterTakesFahrenheitTargets() throws {
+        let codec = AutoStatusCodec()
+        var heater = SimulatedHeater()
+        heater.status.targetUnit = .fahrenheit
+        _ = heater.handle(commandFrame: Command.setMode(.thermostat).frame(pin: .factoryDefault), codec: codec)
+        _ = heater.handle(commandFrame: Command.setTarget(66).frame(pin: .factoryDefault), codec: codec)
+        #expect(heater.status.targetTemperature == 66)
+        // 25 would be a Celsius value; out of range in Fahrenheit, so ignored.
+        _ = heater.handle(commandFrame: Command.setTarget(25).frame(pin: .factoryDefault), codec: codec)
+        #expect(heater.status.targetTemperature == 66)
+    }
+
     @Test func willNotStartWithFaultPresent() {
         var heater = SimulatedHeater()
         heater.injectFault(code: 2)

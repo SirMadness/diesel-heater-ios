@@ -9,7 +9,7 @@ import HeaterProtocol
 public struct RemoteCommand: Codable, Equatable, Sendable {
     public enum Action: Equatable, Sendable {
         case stop
-        /// Power level or target temperature in °C, by the heater's mode.
+        /// Power level or target temperature in the heater's unit, by the heater's mode.
         case setTarget(Int)
     }
 
@@ -145,6 +145,8 @@ public struct StatusPayload: Codable, Equatable, Sendable {
     public var mode: UInt8
     public var level: Int
     public var targetTemperature: Int?
+    /// Absent means Celsius.
+    public var targetUnit: TemperatureUnit?
     public var supplyVoltage: Double
     public var caseTemperature: Int
     public var cabinTemperature: Double
@@ -157,6 +159,7 @@ public struct StatusPayload: Codable, Equatable, Sendable {
         mode = status.mode.rawValue
         level = status.level
         targetTemperature = status.targetTemperature
+        targetUnit = status.targetUnit
         supplyVoltage = status.supplyVoltage
         caseTemperature = status.caseTemperature
         cabinTemperature = status.cabinTemperature
@@ -166,7 +169,8 @@ public struct StatusPayload: Codable, Equatable, Sendable {
 
     public var status: HeaterStatus {
         HeaterStatus(isOn: isOn, step: RunningStep(rawValue: step), mode: RunningMode(rawValue: mode),
-                     level: level, targetTemperature: targetTemperature, supplyVoltage: supplyVoltage,
+                     level: level, targetTemperature: targetTemperature,
+                     targetUnit: targetUnit ?? .celsius, supplyVoltage: supplyVoltage,
                      caseTemperature: caseTemperature, cabinTemperature: cabinTemperature,
                      altitude: altitude, errorCode: errorCode)
     }

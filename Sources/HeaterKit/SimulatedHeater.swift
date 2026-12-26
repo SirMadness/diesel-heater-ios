@@ -71,7 +71,7 @@ public struct SimulatedHeater: Sendable {
         case .setTarget(let value):
             switch status.mode {
             case .thermostat:
-                guard Limits.temperatureCelsius.contains(Int(value)) else { return }
+                guard Limits.temperature(in: status.targetUnit).contains(Int(value)) else { return }
                 selectedTemperature = Int(value)
                 status.targetTemperature = Int(value)
             case .level:

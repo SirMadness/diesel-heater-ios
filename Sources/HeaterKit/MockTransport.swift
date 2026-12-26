@@ -26,7 +26,7 @@ public final class MockTransport: HeaterTransport {
     public private(set) var sentFrames: [[UInt8]] = []
 
     public init(heater: SimulatedHeater = SimulatedHeater(),
-                codec: any StatusCodec = DraftPlainAA55Codec()) {
+                codec: any StatusCodec = AutoStatusCodec()) {
         self.heater = heater
         self.codec = codec
     }

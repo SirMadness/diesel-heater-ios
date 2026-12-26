@@ -1,10 +1,11 @@
 # Heater BLE protocol — working spec (AirHeaterBLE family)
 
-Status: **draft from prior art, not yet confirmed on the target heater**
-(Vevor S5D225A). Everything here was derived by reading three open-source
-implementations (see [References.md](References.md)); none of it has been
-checked against a capture from our unit. Section 7 lists what the first
-capture must settle.
+Status: **partly confirmed.** Sections 1–7 were derived by reading three
+open-source implementations (see [References.md](References.md)). One reply
+captured from our unit (Vevor S5D225A) on 2026-12-26 confirmed the transport,
+the status-request command and the status variant: **D, XOR-encoded `AA 66`,
+48 bytes**. Section 8 records that capture and what it does and does not
+settle. Commands other than the status request are still unconfirmed.
 
 Byte offsets are zero-based. `u16le` = unsigned 16-bit little-endian,
 `i16` = signed 16-bit.
@@ -150,6 +151,9 @@ display does, `E-0x`) alongside any text.
 
 ## 7. To confirm by capture on the S5D225A
 
+Items 1 and 2 are settled (section 8). Item 3 is half settled: PIN 1234
+works. The rest are open.
+
 1. Advertised name, service and characteristic UUIDs
 2. Which status variant (A–D) the unit sends
 3. Whether the PIN is 1234 and what a wrong PIN produces
@@ -161,3 +165,55 @@ display does, `E-0x`) alongside any text.
 9. Altitude units. The S5D225A has automatic altitude compensation (owner,
    2026-12-26), so the field should hold a live reading: compare it with the
    known elevation to tell metres from tenths
+
+## 8. Capture of 2026-12-26 (Step 1 of the capture guide)
+
+Taken with a generic BLE scanner app; the heater was running at the time.
+
+**Device.** Advertised name `BYD-546C507CE2C1`. Service `FFE0` holds `FFE1`
+(read, write, notify), `FFE2` (read), `FFE3` (write) and `FFE4` (notify). The
+screenshot ends there, so further characteristics are possible. Only `FFE1`
+was used.
+
+**Exchange.** Writing `AA 55 0C 22 01 00 00 2F` to `FFE1` with notifications
+on produced one 48-byte notification. So PIN 1234 is accepted, and the reply
+arrived whole in one notification.
+
+Reply as received:
+
+```
+DA 07 72 72 77 6C 2C 7E  71 23 70 73 F7 6F F5 64
+65 61 72 76 79 6E 38 64  70 61 70 72 62 7A 8D 64
+70 0F 73 73 A7 6F 72 64  71 69 55 62 77 6B 72 64
+```
+
+After XOR with `password`:
+
+```
+AA 66 01 01 00 03 5E 1A  01 42 03 00 80 00 87 00
+15 00 01 05 0E 01 4A 00  00 00 03 01 15 15 FF 00
+00 6E 00 00 D0 00 00 00  01 08 26 11 00 04 00 00
+```
+
+| Offset | Bytes | Reading per section 5 | Standing |
+|---|---|---|---|
+| 0–1 | `AA 66` | Variant D | Confirmed |
+| 2 | `01` | Echo of command 1 | Consistent |
+| 3 | `01` | On | Consistent (heater was running) |
+| 5 | `03` | Running | Consistent |
+| 6–7 | `5E 1A` | Altitude 2409.0 | **Unchecked**: needs the true elevation; unit byte 30 is `FF` |
+| 8 | `01` | Level mode | To be checked against the display |
+| 9 | `42` | Target 66 | In °F, since byte 27 = 1 |
+| 10 | `03` | Level 3 | To be checked against the display |
+| 11–12 | `00 80` | 12.8 V | Plausible |
+| 13–14 | `00 87` | Case 135 | **Unit unchecked** (°C assumed) |
+| 19–20 | `05 0E` | Heater clock 21:34 | Capture was at 11:52, so the clock is unset or this is not a clock |
+| 21–22 | `01 4A` | Timer start 05:30 | Unchecked |
+| 25 | `00` | Timer off | Unchecked |
+| 27 | `01` | °F | Consistent with target 66 |
+| 32–33 | `00 6E` | Cabin 11.0 | **Unit unchecked** (tenths of °C assumed; 110 could also be something else) |
+| 35 | `00` | No fault | Consistent |
+| 47 | `00` | — | No checksum found: neither the sum of bytes 0–46 (`FD`) nor of 2–46 (`ED`) appears |
+
+Consequences for the app: targets are read and sent in the heater's unit
+(°F here). The °F range 46–97 is the °C range converted, not confirmed.
