@@ -11,7 +11,7 @@ struct StatusPanel: View {
     var body: some View {
         VStack(spacing: 16) {
             if status.hasFault {
-                Banner(text: "The heater reports fault \(Wording.faultCode(status.errorCode)). The meaning of this code has not been confirmed for this heater yet; check the heater's display and manual.",
+                Banner(text: "The heater reports fault \(Wording.fault(status.errorCode)). Check the heater's display and manual before restarting it.",
                        systemImage: "exclamationmark.triangle.fill", tint: .red)
             }
 

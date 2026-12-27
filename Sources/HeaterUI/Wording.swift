@@ -32,6 +32,12 @@ enum Wording {
         "E-" + (code < 10 ? "0\(code)" : "\(code)")
     }
 
+    /// "E-03 (ignition plug fault)", or just the code if the manual does not
+    /// list it.
+    static func fault(_ code: Int) -> String {
+        faultCode(code) + (FaultCode.meaning(code).map { " (\($0))" } ?? "")
+    }
+
     static func temperature(_ celsius: Double, fahrenheit: Bool) -> String {
         let value = fahrenheit ? celsius * 9 / 5 + 32 : celsius
         return "\(Int(value.rounded()))°\(fahrenheit ? "F" : "C")"
@@ -85,7 +91,7 @@ enum Wording {
         case .unreadableReply:
             return "The heater's reply to “\(name)” could not be understood."
         case .faultPresent(let code):
-            return "Not started: the heater reports fault \(faultCode(code)). Clear the fault at the heater first."
+            return "Not started: the heater reports fault \(fault(code)). Clear the fault at the heater first."
         case .targetOutOfRange(let allowed):
             return "That value is outside the heater's range (\(allowed.lowerBound)–\(allowed.upperBound))."
         case .modeNotConfirmed:

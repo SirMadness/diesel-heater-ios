@@ -138,3 +138,12 @@ private let capturedReply: [UInt8] = [
         #expect(try codec.decode(frame) == status)
     }
 }
+
+@Test func faultMeaningsFollowTheManual() {
+    #expect(FaultCode.meaning(3) == "ignition plug fault")
+    #expect(FaultCode.meaning(8) == "flame out, lack of fuel")
+    // Not in the manual's table.
+    #expect(FaultCode.meaning(0) == nil)
+    #expect(FaultCode.meaning(2) == nil)
+    #expect(FaultCode.meaning(7) == nil)
+}

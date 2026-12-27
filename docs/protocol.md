@@ -146,8 +146,13 @@ Sources disagree, and the mapping depends on variant.
 | 9 | Overheating | Overheat sensor fault | Sensor failure |
 | 10 | Overheat sensor fault | Startup failure | Ignition failure |
 
-Until confirmed, the app should show the raw code (as the heater's own
-display does, `E-0x`) alongside any text.
+**Settled by the manual (section 9):** our controller uses the "Variant C per
+bridge" column. The manual's table: E-01 abnormal voltage (outside 9–18 V),
+E-03 ignition plug, E-04 oil pump, E-05 high temperature protection, E-06 fan,
+E-08 flame out for lack of oil, E-09 overheat protection sensor, E-10 secondary
+startup failed. It lists no E-02 or E-07. The app shows the code with this
+meaning. Where the code sits in the status frame (byte 35) is still unchecked,
+because no fault has been captured.
 
 ## 7. To confirm by capture on the S5D225A
 
@@ -218,3 +223,48 @@ AA 66 01 01 00 03 5E 1A  01 42 03 00 80 00 87 00
 
 Consequences for the app: targets are read and sent in the heater's unit
 (°F here). The °F range 46–97 is the °C range converted, not confirmed.
+
+## 9. Manual and controller (owner, 2026-12-26)
+
+The controller is the four-button Bluetooth version (up, down, M, power).
+Source: the Vevor manual for controllers XMZ-D1 and XMZ-D2 (manual link on the
+product's vevor.com page), plus what the owner confirmed on the device.
+
+**Engineering mode.** Hold up and down for 3 s while the heater is on; up and
+down step through the items. Expected status-frame field for each:
+
+| Item | Shows | Status frame (variant D) |
+|---|---|---|
+| 001 | Main board version | byte 44 per the draft spec, but ours is `00` and byte 45 is `04`: compare |
+| 002 | Fault code | byte 35 |
+| 003 | Shell temperature | bytes 13–14 (unit to compare) |
+| 004 | Supply voltage | bytes 11–12 |
+| 005 | Operating gear | byte 10 |
+| 006 | Cab temperature | bytes 32–33 |
+| 007 | Altitude | bytes 6–7 |
+| 010 | Bluetooth matching (shows the PIN; `SUC` once a new one is accepted) | — |
+
+Items 008 and 009 are skipped on this firmware.
+
+**Settings on the controller**, with the status byte each should appear in:
+
+| Setting | Status frame |
+|---|---|
+| Clock | 19–20 |
+| Timer start time | 21–22 |
+| Timer run duration (0.5 h steps) | 23–24 |
+| `t-on` timer on/off | 25 |
+| Temperature offset, °C | 34 |
+| `b-on` Bluetooth on/off | unknown |
+| `r-on` remote on/off | 29 (`15` = 21 = on, per the draft spec) |
+| `AUoF`/`AUoN` automatic stop and restart, like a house thermostat | 31 |
+| °F or °C | 27 |
+
+None of these mappings has been checked by changing a setting and reading the
+frame again. The commands that change them are unknown.
+
+**Other facts from the manual.** The display shows the clock by default.
+Gears run 1–10; target temperature 8–36 °C. Language (byte 26) cycles
+English, German, Russian, voice off. The Bluetooth name is `BYD` plus the
+address, which matches section 8. The PIN is a 4-digit password set from the
+vendor app and confirmed on the controller under item 010.
