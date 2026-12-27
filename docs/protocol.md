@@ -162,7 +162,8 @@ works. The rest are open.
 6. Error-code mapping (compare one induced fault with the display)
 7. Whether timer and settings fields are populated (encrypted variants)
 8. Polling interval the vendor app uses
-9. Altitude units. The S5D225A has automatic altitude compensation (owner,
+9. ~~Altitude units~~ Settled: tenths of a metre (section 8).
+   Original note: Altitude units. The S5D225A has automatic altitude compensation (owner,
    2026-12-26), so the field should hold a live reading: compare it with the
    known elevation to tell metres from tenths
 
@@ -199,19 +200,19 @@ AA 66 01 01 00 03 5E 1A  01 42 03 00 80 00 87 00
 |---|---|---|---|
 | 0–1 | `AA 66` | Variant D | Confirmed |
 | 2 | `01` | Echo of command 1 | Consistent |
-| 3 | `01` | On | Consistent (heater was running) |
-| 5 | `03` | Running | Consistent |
-| 6–7 | `5E 1A` | Altitude 2409.0 | **Unchecked**: needs the true elevation; unit byte 30 is `FF` |
-| 8 | `01` | Level mode | To be checked against the display |
-| 9 | `42` | Target 66 | In °F, since byte 27 = 1 |
-| 10 | `03` | Level 3 | To be checked against the display |
+| 3 | `01` | On | Confirmed (owner: heater was running) |
+| 5 | `03` | Running | Confirmed |
+| 6–7 | `5E 1A` | Altitude 2409.0 m | Confirmed: owner's elevation is about 7,900 ft (2,408 m). Big-endian, tenths of a metre |
+| 8 | `01` | Level mode | Confirmed |
+| 9 | `42` | Target 66 | In °F, since byte 27 = 1. Owner recalls a setting of 66 or 67 |
+| 10 | `03` | Level 3 | Confirmed |
 | 11–12 | `00 80` | 12.8 V | Plausible |
 | 13–14 | `00 87` | Case 135 | **Unit unchecked** (°C assumed) |
 | 19–20 | `05 0E` | Heater clock 21:34 | Capture was at 11:52, so the clock is unset or this is not a clock |
 | 21–22 | `01 4A` | Timer start 05:30 | Unchecked |
 | 25 | `00` | Timer off | Unchecked |
 | 27 | `01` | °F | Consistent with target 66 |
-| 32–33 | `00 6E` | Cabin 11.0 | **Unit unchecked** (tenths of °C assumed; 110 could also be something else) |
+| 32–33 | `00 6E` | Cabin 11.0 °C | Confirmed: 52 °F, and the owner puts the van at about 52 °F. Tenths of °C even though the heater is set to °F |
 | 35 | `00` | No fault | Consistent |
 | 47 | `00` | — | No checksum found: neither the sum of bytes 0–46 (`FD`) nor of 2–46 (`ED`) appears |
 

@@ -2,11 +2,11 @@
 /// docs/protocol.md §5). This is what the owner's Vevor S5D225A sends,
 /// confirmed by one captured reply on 2026-12-26 (docs/protocol.md §8).
 ///
-/// Confirmed by that reply: the header, length and encoding; the running
-/// state, step, mode, level, target and supply voltage offsets; that the
-/// target is in °F when byte 27 is 1. Still taken from the draft spec and
-/// not checked: the units of altitude, case and cabin temperature, and the
-/// error code position. The frame carries no checksum that we can find.
+/// Confirmed by that reply and the owner's readings: the header, length and
+/// encoding; the running state, step, mode, level and target offsets; that
+/// the target is in °F when byte 27 is 1; altitude in tenths of a metre;
+/// cabin temperature in tenths of °C. Still taken from the draft spec and
+/// not checked: the unit of case temperature and the error code position. The frame carries no checksum that we can find.
 public struct EncodedAA66Codec: StatusCodec {
     public static let length = FrameAssembler.encodedLength
 
